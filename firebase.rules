@@ -1,0 +1,43 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == "admin@location-f4b7a.firebaseapp.com";
+    }
+
+    function validUserWrite(username) {
+      return request.resource.data.uniqueUsername == username
+        && request.resource.data.uniqueUsername is string
+        && request.resource.data.sessionId is string
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string
+        && request.resource.data.userAgent is string
+        && request.resource.data.platform is string
+        && request.resource.data.language is string
+        && request.resource.data.timezone is string
+        && request.resource.data.screenWidth is number
+        && request.resource.data.screenHeight is number
+        && request.resource.data.locationPermissionGranted is bool
+        && request.resource.data.liveTrackingEnabled is bool;
+    }
+
+    match /users/{username} {
+      allow create, update: if validUserWrite(username);
+      allow read, delete: if isAdmin();
+    }
+
+    match /usernameIndex/{username} {
+      allow read: if true;
+      allow create, update: if request.resource.data.username == username
+        && request.resource.data.username is string;
+
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{docId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

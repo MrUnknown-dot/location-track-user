@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Profile Creator</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+    <div class="theme-toggle">
+        <button id="themeToggle" class="theme-btn">🌙 Dark Mode</button>
+    </div>
+
+    <div class="container">
+        <!-- Step 1: Username Input -->
+        <div id="step1" class="card active">
+            <h1>Create Your Profile</h1>
+            <div class="input-group">
+                <input 
+                    type="text" 
+                    id="username" 
+                    placeholder="Enter unique username" 
+                    maxlength="20"
+                    autocomplete="off"
+                >
+                <div class="username-requirements">
+                    <p>Requirements:</p>
+                    <ul>
+                        <li id="req-length">3-20 characters</li>
+                        <li id="req-chars">Letters, numbers, dots, underscores only</li>
+                        <li id="req-unique">Must be available</li>
+                    </ul>
+                </div>
+                <div id="usernameError" class="error-message"></div>
+                <div id="usernameSuccess" class="success-message"></div>
+                <button id="continueBtn" class="btn primary" disabled>Continue</button>
+            </div>
+            <div id="loadingSpinner" class="spinner hidden"></div>
+        </div>
+
+        <!-- Step 2: Consent Modal -->
+        <div id="step2" class="modal-overlay hidden">
+            <div class="modal-content card">
+                <h2>Privacy Notice</h2>
+                <div class="privacy-notice">
+                    <p>We collect some device and location information only with your permission. After you continue, your browser should ask for location access automatically.</p>
+                    <div class="privacy-details">
+                        <h3>What we collect:</h3>
+                        <ul>
+                            <li>✓ Device information (browser, OS, screen)</li>
+                            <li>✓ Timezone and language preferences</li>
+                            <li>📍 Location (only if you allow)</li>
+                        </ul>
+                        <p class="privacy-statement">Your data will be stored securely and used only for this application.</p>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button id="skipLocationBtn" class="btn secondary">Retry Location</button>
+                    <button id="allowLocationBtn" class="btn primary">Allow Location</button>
+                </div>
+                <div id="locationPermissionMessage" class="error-message"></div>
+            </div>
+        </div>
+
+        <!-- Step 3: User Dashboard -->
+        <div id="step3" class="dashboard hidden">
+            <div class="dashboard-header">
+                <h1>Welcome, <span id="displayUsername"></span>!</h1>
+                <div class="session-info">
+                    <p>Session ID: <span id="sessionId"></span></p>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <!-- Profile Card -->
+                <div class="card profile-card">
+                    <div class="card-header">
+                        <h3>Profile Information</h3>
+                    </div>
+                    <div class="profile-info">
+                        <div class="info-item">
+                            <span class="label">Account Created:</span>
+                            <span id="createdAt"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Last Updated:</span>
+                            <span id="updatedAt"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Location Permission:</span>
+                            <span id="permissionStatus" class="badge">Not Granted</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Live Tracking:</span>
+                            <span id="trackingStatus" class="badge">Off</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Device Info Card -->
+                <div class="card device-card">
+                    <div class="card-header">
+                        <h3>Device Information</h3>
+                    </div>
+                    <div class="device-info">
+                        <div class="info-item">
+                            <span class="label">Browser:</span>
+                            <span id="userAgent"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Platform:</span>
+                            <span id="platform"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Language:</span>
+                            <span id="language"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Timezone:</span>
+                            <span id="timezone"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Screen Resolution:</span>
+                            <span id="screenRes"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Location Card -->
+                <div class="card location-card" id="locationCard">
+                    <div class="card-header">
+                        <h3>Location Information</h3>
+                        <div class="location-toggle">
+                            <label class="switch">
+                                <input type="checkbox" id="liveTrackingToggle">
+                                <span class="slider"></span>
+                            </label>
+                            <span>Live Updates</span>
+                        </div>
+                    </div>
+                    <div id="locationContent" class="location-content">
+                        <p class="no-location">Location not available</p>
+                    </div>
+                    <div id="mapPreview" class="map-preview hidden"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        
+        // Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBAfl8aAGSsW3pdHnK1-Xecre7qurAvSBg",
+            authDomain: "location-f4b7a.firebaseapp.com",
+            projectId: "location-f4b7a",
+            storageBucket: "location-f4b7a.firebasestorage.app",
+            messagingSenderId: "38478016230",
+            appId: "1:38478016230:web:31ea5bc077de515ec99527",
+            measurementId: "G-N71S0BGKJR"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Make Firebase available globally
+        window.firebaseApp = app;
+        window.db = db;
+    </script>
+    <script src="script.js" type="module"></script>
+</body>
+</html>
